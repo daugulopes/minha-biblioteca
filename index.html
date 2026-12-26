@@ -311,13 +311,13 @@
           <form id="book-form" onsubmit="handleSaveBook(event)" class="space-y-4">
             <div>
               <label for="book-titulo" class="block text-xs font-semibold text-coffee mb-1">Título do Livro *</label>
-              <input id="book-titulo" type="text" required placeholder="Ex: Dom Casmurro" class="w-full px-3.5 py-2.5 rounded-xl border border-borderwarm bg-paper focus:bg-white focus:outline-none focus:ring-2 focus:ring-moss/30 text-sm" />
+              <input id="book-titulo" type="text" required oninput="checkInlineDuplicate()" placeholder="Ex: Dom Casmurro" class="w-full px-3.5 py-2.5 rounded-xl border border-borderwarm bg-paper focus:bg-white focus:outline-none focus:ring-2 focus:ring-moss/30 text-sm" />
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label for="book-autor" class="block text-xs font-semibold text-coffee mb-1">Autor *</label>
-                <input id="book-autor" type="text" required placeholder="Ex: Machado de Assis" class="w-full px-3.5 py-2.5 rounded-xl border border-borderwarm bg-paper focus:bg-white focus:outline-none focus:ring-2 focus:ring-moss/30 text-sm" />
+                <input id="book-autor" type="text" required oninput="checkInlineDuplicate()" placeholder="Ex: Machado de Assis" class="w-full px-3.5 py-2.5 rounded-xl border border-borderwarm bg-paper focus:bg-white focus:outline-none focus:ring-2 focus:ring-moss/30 text-sm" />
               </div>
 
               <div>
@@ -341,6 +341,12 @@
             <div>
               <label for="book-resenha" class="block text-xs font-semibold text-coffee mb-1">Resenha <span class="font-normal text-muted">(opcional)</span></label>
               <textarea id="book-resenha" rows="4" placeholder="Suas impressões, citações favoritas ou notas sobre a leitura..." class="w-full px-3.5 py-2.5 rounded-xl border border-borderwarm bg-paper focus:bg-white focus:outline-none focus:ring-2 focus:ring-moss/30 text-sm resize-y"></textarea>
+            </div>
+
+            <!-- Aviso instantâneo de possível duplicata -->
+            <div id="duplicate-inline-alert" class="hidden rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900 flex items-start gap-2.5">
+              <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+              <div id="duplicate-inline-alert-text" class="leading-relaxed"></div>
             </div>
 
             <div class="pt-2 flex flex-wrap items-center justify-end gap-3">
@@ -631,6 +637,38 @@
       </div>
       <div class="p-6">
         <p id="review-modal-text" class="text-sm text-coffee leading-relaxed whitespace-pre-wrap"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: LIVRO DUPLICADO ==================== -->
+  <div id="duplicate-book-modal" class="hidden fixed inset-0 z-50 bg-espresso/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-borderwarm overflow-hidden fade-in">
+      <div class="px-6 py-4 border-b border-borderwarm flex items-center justify-between bg-amber-50/70">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 id="duplicate-modal-title" class="font-serif text-base font-bold text-espresso">Livro já cadastrado</h3>
+            <p class="text-xs text-muted">Encontramos um registro igual na sua planilha</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeDuplicateModal()" class="p-2 rounded-xl text-muted hover:text-espresso hover:bg-cream transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-6 space-y-4">
+        <p id="duplicate-modal-message" class="text-xs sm:text-sm text-coffee leading-relaxed"></p>
+        <div id="duplicate-modal-list" class="space-y-2 max-h-48 overflow-y-auto"></div>
+        <div class="pt-2 flex flex-wrap items-center justify-end gap-2.5">
+          <button type="button" onclick="closeDuplicateModal()" class="px-4 py-2.5 rounded-xl bg-moss hover:bg-moss-hover text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors">
+            Cancelar (não duplicar)
+          </button>
+          <button id="duplicate-confirm-save-btn" type="button" onclick="confirmSaveDuplicateBook()" class="px-4 py-2.5 rounded-xl border border-borderwarm text-muted hover:text-espresso hover:bg-cream text-xs sm:text-sm font-medium transition-colors">
+            Salvar mesmo assim
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -1491,11 +1529,108 @@
           el.value = String(data[field]).trim();
         }
       });
+      checkInlineDuplicate();
     }
 
     // =========================================================================
-    // 8. SALVAR LIVRO (GOOGLE SHEETS OU MODO DEMO)
+    // 8. SALVAR LIVRO COM VERIFICAÇÃO DE DUPLICATAS (GOOGLE SHEETS OU MODO DEMO)
     // =========================================================================
+    let pendingDuplicateBook = null;
+
+    function normalizeBookText(str) {
+      return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function findDuplicateBooks(candidate, list) {
+      const candTitle = normalizeBookText(candidate.titulo);
+      const candAuthor = normalizeBookText(candidate.autor);
+      if (!candTitle) return [];
+
+      return (list || []).filter(existing => {
+        const exTitle = normalizeBookText(existing.titulo);
+        const exAuthor = normalizeBookText(existing.autor);
+        if (!exTitle) return false;
+
+        // Mesmo título exato (com ou sem variação no nome do autor)
+        if (exTitle === candTitle) return true;
+
+        // Título muito parecido (um contém o outro) E mesmo autor (ou sobrenome em comum)
+        const titleSimilar = exTitle.length >= 6 && candTitle.length >= 6 &&
+          (exTitle.includes(candTitle) || candTitle.includes(exTitle));
+        const authorSimilar = candAuthor && exAuthor &&
+          (exAuthor === candAuthor || exAuthor.includes(candAuthor) || candAuthor.includes(exAuthor));
+
+        return titleSimilar && authorSimilar;
+      });
+    }
+
+    function checkInlineDuplicate() {
+      const alertBox = document.getElementById('duplicate-inline-alert');
+      const alertText = document.getElementById('duplicate-inline-alert-text');
+      if (!alertBox || !alertText) return;
+
+      const titulo = (document.getElementById('book-titulo').value || '').trim();
+      const autor = (document.getElementById('book-autor').value || '').trim();
+      if (titulo.length < 3) {
+        alertBox.classList.add('hidden');
+        return;
+      }
+
+      const matches = findDuplicateBooks({ titulo, autor }, books);
+      if (matches.length > 0) {
+        const first = matches[0];
+        const details = [first.autor, first.editora, first.ano].filter(Boolean).join(' • ');
+        alertText.innerHTML = `<strong>Atenção:</strong> Este livro já parece estar cadastrado no seu acervo: <em>${escapeHtml(first.titulo)}</em>${details ? ` (${escapeHtml(details)})` : ''}.`;
+        alertBox.classList.remove('hidden');
+        lucide.createIcons();
+      } else {
+        alertBox.classList.add('hidden');
+      }
+    }
+
+    function openDuplicateModal(newBook, matches) {
+      pendingDuplicateBook = newBook;
+      const modal = document.getElementById('duplicate-book-modal');
+      const msgEl = document.getElementById('duplicate-modal-message');
+      const listEl = document.getElementById('duplicate-modal-list');
+
+      msgEl.textContent = matches.length === 1
+        ? 'Já existe um livro com este título cadastrado na sua planilha. Deseja cancelar ou salvar mesmo assim (por exemplo, outra edição)?'
+        : `Já existem ${matches.length} livros semelhantes cadastrados na sua planilha. Deseja cancelar ou salvar mesmo assim?`;
+
+      listEl.innerHTML = matches.map(b => `
+        <div class="p-3 rounded-xl bg-paper border border-borderwarm text-xs space-y-0.5">
+          <p class="font-bold text-espresso">${escapeHtml(b.titulo)}</p>
+          <p class="text-coffee">${escapeHtml(b.autor || 'Autor não informado')}</p>
+          <p class="text-muted">${escapeHtml([b.editora, b.ano, b.genero].filter(Boolean).join(' • ') || 'Sem detalhes adicionais')}</p>
+        </div>
+      `).join('');
+
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeDuplicateModal() {
+      pendingDuplicateBook = null;
+      document.getElementById('duplicate-book-modal').classList.add('hidden');
+    }
+
+    async function confirmSaveDuplicateBook() {
+      if (!pendingDuplicateBook) {
+        closeDuplicateModal();
+        return;
+      }
+      const bookToSave = pendingDuplicateBook;
+      closeDuplicateModal();
+      await persistNewBook(bookToSave);
+    }
+
     async function handleSaveBook(event) {
       event.preventDefault();
 
@@ -1514,7 +1649,53 @@
       }
 
       const btn = document.getElementById('save-book-btn');
+      const btnText = document.getElementById('save-book-btn-text');
+      const originalBtnText = btnText ? btnText.textContent : 'Salvar';
       btn.disabled = true;
+      if (btnText) btnText.textContent = 'Verificando na planilha...';
+
+      try {
+        const activeUrl = getActiveWebAppUrl();
+        const activePin = getActivePin();
+
+        // Antes de salvar, consulta a planilha atualizada para garantir que não há duplicata recente
+        if (config.connected && activeUrl) {
+          const sep = activeUrl.includes('?') ? '&' : '?';
+          const checkRes = await fetch(`${activeUrl}${sep}pin=${encodeURIComponent(activePin)}`);
+          if (checkRes.ok) {
+            const checkData = await checkRes.json();
+            if (checkData.code === 'UNAUTHORIZED') {
+              showUnauthorizedToast();
+              return;
+            }
+            if (checkData.status === 'ok' && Array.isArray(checkData.books)) {
+              books = checkData.books;
+            }
+          }
+        }
+
+        const duplicates = findDuplicateBooks(newBook, books);
+        if (duplicates.length > 0) {
+          openDuplicateModal(newBook, duplicates);
+          return;
+        }
+
+        await persistNewBook(newBook);
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao verificar ou salvar o livro. Tente novamente.', 'error');
+      } finally {
+        btn.disabled = false;
+        if (btnText) btnText.textContent = originalBtnText;
+      }
+    }
+
+    async function persistNewBook(newBook) {
+      const btn = document.getElementById('save-book-btn');
+      const btnText = document.getElementById('save-book-btn-text');
+      const originalBtnText = config.connected ? 'Salvar na Planilha' : 'Salvar no Acervo (Demo)';
+      btn.disabled = true;
+      if (btnText) btnText.textContent = 'Salvando...';
 
       try {
         const activeUrl = getActiveWebAppUrl();
@@ -1552,6 +1733,7 @@
         showToast('Erro ao salvar o livro. Tente novamente.', 'error');
       } finally {
         btn.disabled = false;
+        if (btnText) btnText.textContent = originalBtnText;
       }
     }
 
@@ -1561,6 +1743,8 @@
       document.getElementById('cover-preview-container').classList.add('hidden');
       document.getElementById('cover-camera-input').value = '';
       document.getElementById('cover-upload-input').value = '';
+      const alertBox = document.getElementById('duplicate-inline-alert');
+      if (alertBox) alertBox.classList.add('hidden');
     }
 
     // =========================================================================
