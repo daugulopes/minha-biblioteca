@@ -91,6 +91,11 @@
           <span class="hidden sm:inline">Sincronizar</span>
         </button>
 
+        <button id="lock-app-btn" onclick="lockApp()" title="Sair / Bloquear neste aparelho" class="hidden items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium bg-white border border-borderwarm text-muted hover:text-red-700 hover:border-red-200 hover:bg-red-50 transition-colors shadow-sm">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Bloquear</span>
+        </button>
+
         <button id="sheets-status-btn" onclick="openSheetsModal()" class="flex items-center gap-2 px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium border transition-all shadow-sm bg-gold-light border-gold/40 text-coffee hover:bg-gold hover:text-white">
           <span id="sheets-status-dot" class="w-2 h-2 rounded-full bg-gold animate-pulse"></span>
           <i id="sheets-lock-icon" data-lucide="lock" class="w-3.5 h-3.5 hidden"></i>
@@ -169,12 +174,13 @@
 
         <div class="bg-white rounded-2xl p-4 sm:p-5 border border-borderwarm shadow-sm">
           <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-medium text-muted">Editoras</span>
+            <span class="text-xs font-medium text-muted">Top Editora</span>
             <div class="w-8 h-8 rounded-lg bg-moss-light text-moss flex items-center justify-center">
               <i data-lucide="building-2" class="w-4 h-4"></i>
             </div>
           </div>
-          <p id="kpi-editoras" class="text-2xl sm:text-3xl font-serif font-bold text-espresso">0</p>
+          <p id="kpi-editoras" class="text-base sm:text-lg font-serif font-bold text-espresso truncate" title="">-</p>
+          <p id="kpi-editoras-sub" class="text-[11px] text-muted mt-0.5">0 editoras no acervo</p>
         </div>
       </div>
 
@@ -364,6 +370,14 @@
           <select id="genre-filter" onchange="renderAcervo()" class="px-3.5 py-2 rounded-xl border border-borderwarm bg-paper focus:bg-white focus:outline-none focus:ring-2 focus:ring-moss/30 text-sm text-espresso">
             <option value="">Todos os gêneros</option>
           </select>
+
+          <select id="sort-select" onchange="renderAcervo()" class="px-3.5 py-2 rounded-xl border border-borderwarm bg-paper focus:bg-white focus:outline-none focus:ring-2 focus:ring-moss/30 text-sm text-espresso">
+            <option value="recentes">Mais recentes</option>
+            <option value="titulo_asc">Título (A-Z)</option>
+            <option value="autor_asc">Autor (A-Z)</option>
+            <option value="ano_desc">Ano (mais novo)</option>
+            <option value="ano_asc">Ano (mais antigo)</option>
+          </select>
         </div>
 
         <div class="flex items-center justify-between sm:justify-end gap-2">
@@ -473,73 +487,67 @@
           </div>
         </div>
 
-        <!-- Passo 2 -->
-        <div class="space-y-2">
+        <!-- Compartilhamento Rápido para Celular -->
+        <div id="share-device-section" class="hidden pt-2 border-t border-borderwarm space-y-2.5">
           <div class="flex items-center gap-2">
-            <span class="w-6 h-6 rounded-full bg-moss text-white text-xs font-bold flex items-center justify-center shrink-0">2</span>
-            <h4 class="font-semibold text-sm text-espresso">Implante como App da Web</h4>
-          </div>
-          <p class="text-xs text-muted pl-8 leading-relaxed">
-            Clique em <strong>Implantar &rarr; Nova implantação</strong>, escolha <strong>App da Web</strong>, em "Quem pode acessar" selecione <strong>Qualquer pessoa</strong> e clique em <strong>Implantar</strong>. Copie a URL gerada.
-          </p>
-          <div class="ml-8 bg-gold-light border border-gold/40 rounded-xl px-3.5 py-2.5 text-xs text-coffee leading-relaxed flex items-start gap-2">
-            <i data-lucide="alert-triangle" class="w-4 h-4 text-gold shrink-0 mt-0.5"></i>
-            <span>Se você já implantou esse script antes, lembre-se de criar uma <strong>Nova Versão</strong> em <strong>Implantar &rarr; Gerenciar implantações</strong>.</span>
-          </div>
-        </div>
-
-        <!-- Passo 3 -->
-        <div class="space-y-3">
-          <div class="flex items-center gap-2">
-            <span class="w-6 h-6 rounded-full bg-moss text-white text-xs font-bold flex items-center justify-center shrink-0">3</span>
-            <h4 class="font-semibold text-sm text-espresso">Preencha os dados de acesso</h4>
-          </div>
-          <div class="pl-8 space-y-3">
+            <div class="w-7 h-7 rounded-lg bg-gold-light text-gold flex items-center justify-center shrink-0">
+              <i data-lucide="smartphone" class="w-4 h-4"></i>
+            </div>
             <div>
-              <label for="sheets-url-input" class="block text-xs font-semibold text-coffee mb-1">URL do Web App (Google Apps Script)</label>
-              <input id="sheets-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3.5 py-2.5 rounded-xl border border-borderwarm bg-paper focus:bg-white focus:outline-none focus:ring-2 focus:ring-moss/30 text-sm" />
+              <h4 class="font-semibold text-sm text-espresso">Conectar outro aparelho rapidamente</h4>
+              <p class="text-xs text-muted">Envie este link para o celular — ele já preenche a planilha e pede apenas o seu PIN.</p>
             </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label for="sheets-pin-input" class="block text-xs font-semibold text-coffee mb-1">Senha / PIN</label>
-                <div class="relative">
-                  <input id="sheets-pin-input" type="password" placeholder="Mesma senha do script" class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-borderwarm bg-paper focus:bg-white focus:outline-none focus:ring-2 focus:ring-moss/30 text-sm" />
-                  <button type="button" onclick="togglePasswordVisibility('sheets-pin-input', 'pin-eye-icon')" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-espresso" title="Mostrar ou ocultar PIN">
-                    <i id="pin-eye-icon" data-lucide="eye" class="w-4 h-4"></i>
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label for="gemini-key-input" class="block text-xs font-semibold text-coffee mb-1">Chave API Gemini <span class="font-normal text-muted">(opcional)</span></label>
-                <div class="relative">
-                  <input id="gemini-key-input" type="password" placeholder="Para foto da capa e IA" class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-borderwarm bg-paper focus:bg-white focus:outline-none focus:ring-2 focus:ring-moss/30 text-sm" />
-                  <button type="button" onclick="togglePasswordVisibility('gemini-key-input', 'gemini-eye-icon')" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-espresso" title="Mostrar ou ocultar chave">
-                    <i id="gemini-eye-icon" data-lucide="eye" class="w-4 h-4"></i>
-                  </button>
-                </div>
-              </div>
-            </div>
+          </div>
+          <div class="pl-9">
+            <button type="button" onclick="copyMobileAccessLink()" class="px-4 py-2 rounded-xl bg-gold-light hover:bg-gold hover:text-white text-coffee text-xs font-semibold border border-gold/40 flex items-center gap-2 transition-colors">
+              <i data-lucide="link" class="w-3.5 h-3.5"></i>
+              Copiar Link de Acesso para Celular
+            </button>
           </div>
         </div>
       </div>
 
       <!-- Rodapé do Modal -->
-      <div class="sticky bottom-0 bg-paper px-6 py-4 border-t border-borderwarm flex flex-wrap items-center justify-between gap-3">
-        <button id="disconnect-btn" type="button" onclick="disconnectGoogleSheet()" class="hidden px-4 py-2 rounded-xl text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 transition-colors">
-          Desconectar Planilha
+  <!-- ==================== MODAL: ACESSO POR PIN (CONEXÃO ÚNICA) ==================== -->
+  <div id="pin-login-modal" class="hidden fixed inset-0 z-50 bg-espresso/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-borderwarm overflow-hidden fade-in">
+      <div class="px-6 pt-7 pb-5 text-center bg-paper border-b border-borderwarm">
+        <div class="w-14 h-14 rounded-2xl bg-moss text-white mx-auto flex items-center justify-center shadow-md mb-3">
+          <i data-lucide="book-lock" class="w-7 h-7"></i>
+        </div>
+        <h2 class="font-serif text-xl font-bold text-espresso">Acesso à Minha Biblioteca</h2>
+        <p class="text-xs text-muted mt-1">Digite sua Senha / PIN para carregar o acervo da planilha.</p>
+      </div>
+
+      <form id="pin-login-form" onsubmit="handlePinLogin(event)" class="p-6 space-y-4">
+        <div>
+          <label for="pin-login-input" class="block text-xs font-semibold text-coffee mb-1.5">Senha / PIN</label>
+          <div class="relative">
+            <input id="pin-login-input" type="password" required autocomplete="current-password" placeholder="Digite sua senha secreta" class="w-full pl-4 pr-11 py-3 rounded-xl border border-borderwarm bg-paper focus:bg-white focus:outline-none focus:ring-2 focus:ring-moss/40 text-sm" />
+            <button type="button" onclick="togglePasswordVisibility('pin-login-input', 'pin-login-eye-icon')" class="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-espresso" title="Mostrar ou ocultar senha">
+              <i id="pin-login-eye-icon" data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <p id="pin-login-error" class="hidden text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5"></p>
+
+        <label class="flex items-center gap-2.5 cursor-pointer select-none">
+          <input id="pin-remember-checkbox" type="checkbox" checked class="w-4 h-4 rounded border-borderwarm text-moss focus:ring-moss" />
+          <span class="text-xs text-coffee font-medium">Manter conectado neste aparelho</span>
+        </label>
+
+        <button id="pin-login-submit-btn" type="submit" class="w-full py-3 rounded-xl bg-moss hover:bg-moss-hover text-white text-sm font-semibold shadow-sm flex items-center justify-center gap-2 transition-colors">
+          <i data-lucide="unlock" class="w-4 h-4"></i>
+          Entrar na Biblioteca
         </button>
-        <div class="flex items-center gap-2 ml-auto">
-          <button type="button" onclick="closeSheetsModal()" class="px-4 py-2.5 rounded-xl border border-borderwarm bg-white text-muted hover:text-espresso text-xs sm:text-sm font-medium transition-colors">
-            Cancelar
-          </button>
-          <button id="save-connect-btn" type="button" onclick="saveAndTestConnection()" class="px-5 py-2.5 rounded-xl bg-moss hover:bg-moss-hover text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-2 transition-colors">
-            <i data-lucide="plug" class="w-4 h-4"></i>
-            Salvar e Testar Conexão
+
+        <div class="pt-1 text-center">
+          <button type="button" onclick="closePinLoginAndOpenSettings()" class="text-xs text-muted hover:text-espresso hover:underline">
+            Alterar configurações da planilha
           </button>
         </div>
-      </div>
+      </form>
     </div>
   </div>
 
@@ -564,10 +572,19 @@
   <!-- ==================== SCRIPT PRINCIPAL ==================== -->
   <script>
     // =========================================================================
+    // CONFIGURAÇÃO DE CONEXÃO ÚNICA (OPCIONAL, RECOMENDADO PARA GITHUB PAGES)
+    // =========================================================================
+    // Cole abaixo a URL do seu Google Apps Script (entre as aspas) para que o
+    // aplicativo já abra conectado em qualquer aparelho (PC ou celular),
+    // pedindo apenas a sua Senha / PIN na primeira vez.
+    const URL_APPS_SCRIPT_FIXA = "https://script.google.com/macros/s/AKfycbwDxA-YLSkglLYncj408Ojggn-bzAiJpa--1MVx2WmAIUegbI-yqO4-_1u5ed7QqMGx/exec"; 
+
+    // =========================================================================
     // 1. CÓDIGO DO GOOGLE APPS SCRIPT (armazenado com segurança em JS)
     // =========================================================================
     const APPS_SCRIPT_TEMPLATE = [
-      "const SENHA_SECRETA = '1234'; // TROQUE PELA SUA SENHA SECRETA",
+      "const SENHA_SECRETA = 'escolha-uma-senha-forte'; // TROQUE PELA SUA SENHA SECRETA",
+      "const GEMINI_API_KEY = ''; // OPCIONAL: Cole sua chave do Gemini aqui para funcionar no celular sem expor no GitHub",
       "",
       "function normalizarTexto(str) {",
       "  return String(str || '')",
@@ -623,7 +640,7 @@
       "    });",
       "  }",
       "",
-      "  return respostaJSON({ status: 'ok', sheetName: sheet.getName(), headers: headers, books: books });",
+      "  return respostaJSON({ status: 'ok', sheetName: sheet.getName(), headers: headers, books: books, geminiKey: GEMINI_API_KEY });",
       "}",
       "",
       "function doPost(e) {",
@@ -673,6 +690,7 @@
       geminiApiKey: ''
     };
 
+    let sessionPin = ''; // Usado quando o usuário desmarca "Manter conectado neste aparelho"
     let books = [];
     let acervoView = 'cards';
     let charts = { generos: null, decadas: null, editoras: null };
@@ -688,14 +706,55 @@
       if (codeEl) codeEl.textContent = APPS_SCRIPT_TEMPLATE;
 
       loadLocalState();
+      const importedFromHash = checkHashConfig();
+
+      // Se houver URL fixa configurada no código, ela tem prioridade
+      const activeUrl = getActiveWebAppUrl();
+      const activePin = getActivePin();
+
       updateConnectionUI();
       renderAll();
       lucide.createIcons();
 
-      if (config.connected && config.webAppUrl) {
+      if (activeUrl && activePin) {
+        config.connected = true;
+        updateConnectionUI();
         syncFromGoogleSheets(true);
+      } else if (activeUrl && !activePin) {
+        // Tem URL fixa ou importada via #cfg=..., mas ainda não tem PIN -> pede apenas o PIN
+        openPinLoginModal(importedFromHash ? 'Planilha configurada! Digite sua Senha / PIN para entrar.' : '');
       }
     });
+
+    function getActiveWebAppUrl() {
+      const fixed = (URL_APPS_SCRIPT_FIXA || '').trim();
+      return fixed || (config.webAppUrl || '').trim();
+    }
+
+    function getActivePin() {
+      return (sessionPin || config.pin || '').trim();
+    }
+
+    function checkHashConfig() {
+      try {
+        const hash = window.location.hash || '';
+        if (!hash.startsWith('#cfg=')) return false;
+        const encoded = hash.slice(5);
+        const decodedUrl = decodeURIComponent(escape(atob(encoded))).trim();
+        if (decodedUrl.startsWith('https://script.google.com/')) {
+          config.webAppUrl = decodedUrl;
+          config.pin = '';
+          config.connected = false;
+          saveLocalConfig();
+          // Limpa a barra de endereço para não expor o fragmento
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+          return true;
+        }
+      } catch (e) {
+        console.error('Erro ao ler configuração do link:', e);
+      }
+      return false;
+    }
 
     function loadLocalState() {
       try {
@@ -707,7 +766,7 @@
         console.error('Erro ao ler configuração local:', e);
       }
 
-      if (config.connected) {
+      if (getActiveWebAppUrl()) {
         books = [];
       } else {
         try {
@@ -730,40 +789,140 @@
     }
 
     // =========================================================================
-    // 4. NAVEGAÇÃO POR ABAS
+    // 5. CONEXÃO SEGURA COM GOOGLE SHEETS + PIN + ACESSO RÁPIDO
     // =========================================================================
-    function switchTab(tabName) {
-      if (tabName !== 'cadastrar' && isScannerRunning) {
-        stopBarcodeScanner();
-      }
-
-      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
-      const target = document.getElementById('tab-' + tabName);
-      if (target) target.classList.remove('hidden');
-
-      document.querySelectorAll('.tab-btn').forEach(btn => {
-        const active = btn.getAttribute('data-tab') === tabName;
-        btn.classList.toggle('border-moss', active);
-        btn.classList.toggle('text-moss', active);
-        btn.classList.toggle('font-semibold', active);
-        btn.classList.toggle('border-transparent', !active);
-        btn.classList.toggle('text-muted', !active);
-        btn.classList.toggle('font-medium', !active);
-      });
-
-      if (tabName === 'dashboard') renderDashboard();
-      if (tabName === 'acervo') renderAcervo();
+    function openPinLoginModal(infoMessage = '') {
+      const modal = document.getElementById('pin-login-modal');
+      const errEl = document.getElementById('pin-login-error');
+      const input = document.getElementById('pin-login-input');
+      input.value = '';
+      errEl.classList.add('hidden');
+      errEl.textContent = '';
+      modal.classList.remove('hidden');
       lucide.createIcons();
+      setTimeout(() => input.focus(), 100);
+      if (infoMessage) showToast(infoMessage, 'info');
     }
 
-    // =========================================================================
-    // 5. CONEXÃO SEGURA COM GOOGLE SHEETS + PIN
-    // =========================================================================
+    function closePinLoginModal() {
+      document.getElementById('pin-login-modal').classList.add('hidden');
+    }
+
+    function closePinLoginAndOpenSettings() {
+      closePinLoginModal();
+      openSheetsModal();
+    }
+
+    async function handlePinLogin(event) {
+      event.preventDefault();
+      const url = getActiveWebAppUrl();
+      const pin = document.getElementById('pin-login-input').value.trim();
+      const remember = document.getElementById('pin-remember-checkbox').checked;
+      const errEl = document.getElementById('pin-login-error');
+      const btn = document.getElementById('pin-login-submit-btn');
+
+      if (!url) {
+        closePinLoginAndOpenSettings();
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span> Validando...';
+
+      try {
+        const sep = url.includes('?') ? '&' : '?';
+        const res = await fetch(`${url}${sep}pin=${encodeURIComponent(pin)}`);
+        if (!res.ok) throw new Error('Erro de conexão');
+        const data = await res.json();
+
+        if (data.code === 'UNAUTHORIZED') {
+          errEl.textContent = 'Senha/PIN incorreto. Tente novamente.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (data.status !== 'ok' || !Array.isArray(data.books)) {
+          throw new Error('Resposta inválida da planilha');
+        }
+
+        config.connected = true;
+        config.webAppUrl = url;
+        if (data.geminiKey) {
+          config.geminiApiKey = data.geminiKey;
+        }
+
+        if (remember) {
+          config.pin = pin;
+          sessionPin = '';
+          saveLocalConfig();
+        } else {
+          config.pin = '';
+          sessionPin = pin;
+          saveLocalConfig();
+        }
+
+        books = data.books;
+        closePinLoginModal();
+        updateConnectionUI();
+        renderAll();
+        showToast(`Bem-vindo! ${books.length} livros carregados da planilha.`, 'success');
+      } catch (err) {
+        console.error(err);
+        errEl.textContent = 'Não foi possível conectar à planilha. Verifique sua internet ou a URL do script.';
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="unlock" class="w-4 h-4"></i> Entrar na Biblioteca';
+        lucide.createIcons();
+      }
+    }
+
+    function lockApp() {
+      sessionPin = '';
+      config.pin = '';
+      config.connected = false;
+      saveLocalConfig();
+      books = [];
+      updateConnectionUI();
+      renderAll();
+      showToast('Sessão bloqueada neste aparelho.', 'info');
+      if (getActiveWebAppUrl()) {
+        openPinLoginModal();
+      }
+    }
+
+    function copyMobileAccessLink() {
+      const url = document.getElementById('sheets-url-input').value.trim() || getActiveWebAppUrl();
+      if (!url || !url.startsWith('https://script.google.com/')) {
+        showToast('Preencha uma URL válida do Google Apps Script antes de gerar o link.', 'error');
+        return;
+      }
+      const encoded = btoa(unescape(encodeURIComponent(url)));
+      const baseUrl = window.location.origin + window.location.pathname;
+      const shareLink = `${baseUrl}#cfg=${encoded}`;
+
+      const textarea = document.createElement('textarea');
+      textarea.value = shareLink;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Link de acesso copiado! Envie para o celular e digite apenas o PIN.', 'success');
+      } catch (e) {
+        showToast('Não foi possível copiar o link automaticamente.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
     function openSheetsModal() {
-      document.getElementById('sheets-url-input').value = config.webAppUrl || '';
-      document.getElementById('sheets-pin-input').value = config.pin || '';
+      const activeUrl = getActiveWebAppUrl();
+      document.getElementById('sheets-url-input').value = activeUrl || '';
+      document.getElementById('sheets-pin-input').value = getActivePin() || '';
       document.getElementById('gemini-key-input').value = config.geminiApiKey || '';
       document.getElementById('disconnect-btn').classList.toggle('hidden', !config.connected);
+      document.getElementById('share-device-section').classList.toggle('hidden', !activeUrl);
       document.getElementById('sheets-modal').classList.remove('hidden');
       lucide.createIcons();
     }
@@ -839,8 +998,9 @@
           connected: true,
           webAppUrl: url,
           pin: pin,
-          geminiApiKey: geminiApiKey
+          geminiApiKey: data.geminiKey || geminiApiKey
         };
+        sessionPin = '';
         saveLocalConfig();
         books = data.books;
         updateConnectionUI();
@@ -858,23 +1018,30 @@
     }
 
     async function syncFromGoogleSheets(silent = false) {
-      if (!config.connected || !config.webAppUrl) return;
+      const activeUrl = getActiveWebAppUrl();
+      const activePin = getActivePin();
+      if (!config.connected || !activeUrl) return;
       const syncIcon = document.getElementById('sync-icon');
       if (syncIcon) syncIcon.classList.add('animate-spin');
 
       try {
-        const sep = config.webAppUrl.includes('?') ? '&' : '?';
-        const res = await fetch(`${config.webAppUrl}${sep}pin=${encodeURIComponent(config.pin || '')}`);
+        const sep = activeUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${activeUrl}${sep}pin=${encodeURIComponent(activePin)}`);
         if (!res.ok) throw new Error('Erro HTTP');
         const data = await res.json();
 
         if (data.code === 'UNAUTHORIZED') {
           showUnauthorizedToast();
+          if (getActiveWebAppUrl()) openPinLoginModal();
           return;
         }
 
         if (data.status === 'ok' && Array.isArray(data.books)) {
           books = data.books;
+          if (data.geminiKey && !config.geminiApiKey) {
+            config.geminiApiKey = data.geminiKey;
+            saveLocalConfig();
+          }
           renderAll();
           if (!silent) showToast(`Acervo sincronizado (${books.length} livros).`, 'success');
         }
@@ -888,6 +1055,7 @@
 
     function disconnectGoogleSheet() {
       const savedGemini = config.geminiApiKey || '';
+      sessionPin = '';
       config = { connected: false, webAppUrl: '', pin: '', geminiApiKey: savedGemini };
       saveLocalConfig();
       loadLocalState();
@@ -903,16 +1071,19 @@
       const lockIcon = document.getElementById('sheets-lock-icon');
       const text = document.getElementById('sheets-status-text');
       const syncBtn = document.getElementById('sync-btn');
+      const lockAppBtn = document.getElementById('lock-app-btn');
       const demoBanner = document.getElementById('demo-banner');
       const saveBtnText = document.getElementById('save-book-btn-text');
 
       if (config.connected) {
         btn.className = 'flex items-center gap-2 px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium border transition-all shadow-sm bg-moss-light border-moss/30 text-moss hover:bg-moss hover:text-white';
         dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-        lockIcon.classList.toggle('hidden', !config.pin);
+        lockIcon.classList.toggle('hidden', !getActivePin());
         text.textContent = 'Planilha Conectada';
         syncBtn.classList.remove('hidden');
         syncBtn.classList.add('flex');
+        lockAppBtn.classList.remove('hidden');
+        lockAppBtn.classList.add('flex');
         demoBanner.classList.add('hidden');
         saveBtnText.textContent = 'Salvar na Planilha';
       } else {
@@ -922,6 +1093,8 @@
         text.textContent = 'Conectar Planilha';
         syncBtn.classList.add('hidden');
         syncBtn.classList.remove('flex');
+        lockAppBtn.classList.add('hidden');
+        lockAppBtn.classList.remove('flex');
         demoBanner.classList.remove('hidden');
         saveBtnText.textContent = 'Salvar no Acervo (Demo)';
       }
@@ -1189,11 +1362,13 @@
       btn.disabled = true;
 
       try {
-        if (config.connected && config.webAppUrl) {
-          const res = await fetch(config.webAppUrl, {
+        const activeUrl = getActiveWebAppUrl();
+        const activePin = getActivePin();
+        if (config.connected && activeUrl) {
+          const res = await fetch(activeUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ pin: config.pin || '', book: newBook })
+            body: JSON.stringify({ pin: activePin, book: newBook })
           });
 
           if (!res.ok) throw new Error('Erro ao enviar para a planilha');
@@ -1247,12 +1422,25 @@
       const total = books.length;
       const autores = new Set(books.map(b => (b.autor || '').trim().toLowerCase()).filter(Boolean)).size;
       const generos = new Set(books.map(b => (b.genero || '').trim().toLowerCase()).filter(Boolean)).size;
-      const editoras = new Set(books.map(b => (b.editora || '').trim().toLowerCase()).filter(Boolean)).size;
+
+      // Contagem de editoras e editora mais frequente
+      const pubCounts = {};
+      books.forEach(b => {
+        const p = (b.editora || '').trim();
+        if (p && p.toLowerCase() !== 'não informada') {
+          pubCounts[p] = (pubCounts[p] || 0) + 1;
+        }
+      });
+      const pubEntriesAll = Object.entries(pubCounts).sort((a, b) => b[1] - a[1]);
+      const topPub = pubEntriesAll.length > 0 ? pubEntriesAll[0][0] : '-';
 
       document.getElementById('kpi-total').textContent = total;
       document.getElementById('kpi-autores').textContent = autores;
       document.getElementById('kpi-generos').textContent = generos;
-      document.getElementById('kpi-editoras').textContent = editoras;
+      const kpiEdEl = document.getElementById('kpi-editoras');
+      kpiEdEl.textContent = topPub;
+      kpiEdEl.title = topPub;
+      document.getElementById('kpi-editoras-sub').textContent = `${pubEntriesAll.length} editora${pubEntriesAll.length === 1 ? '' : 's'} no acervo`;
 
       const palette = ['#3B5E4D', '#C59B5F', '#4A3728', '#7A9A8B', '#D9B882', '#8C6D53', '#52796F', '#B08968'];
 
@@ -1305,12 +1493,7 @@
       });
 
       // 3. Principais Editoras
-      const pubCounts = {};
-      books.forEach(b => {
-        const p = (b.editora || 'Não informada').trim();
-        pubCounts[p] = (pubCounts[p] || 0) + 1;
-      });
-      const pubEntries = Object.entries(pubCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      const pubEntries = pubEntriesAll.slice(0, 8);
 
       if (charts.editoras) charts.editoras.destroy();
       charts.editoras = new Chart(document.getElementById('chart-editoras'), {
@@ -1359,7 +1542,10 @@
     function getFilteredBooks() {
       const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
       const genre = document.getElementById('genre-filter').value;
-      return books.filter(b => {
+      const sortEl = document.getElementById('sort-select');
+      const sortMode = sortEl ? sortEl.value : 'recentes';
+
+      const list = books.filter(b => {
         const matchGenre = !genre || (b.genero || '').trim() === genre;
         const matchQuery = !q ||
           (b.titulo || '').toLowerCase().includes(q) ||
@@ -1368,6 +1554,19 @@
           (b.genero || '').toLowerCase().includes(q);
         return matchGenre && matchQuery;
       });
+
+      if (sortMode === 'recentes') {
+        return [...list].reverse();
+      } else if (sortMode === 'titulo_asc') {
+        return [...list].sort((a, b) => (a.titulo || '').localeCompare(b.titulo || '', 'pt-BR'));
+      } else if (sortMode === 'autor_asc') {
+        return [...list].sort((a, b) => (a.autor || '').localeCompare(b.autor || '', 'pt-BR'));
+      } else if (sortMode === 'ano_desc') {
+        return [...list].sort((a, b) => (parseInt(b.ano, 10) || 0) - (parseInt(a.ano, 10) || 0));
+      } else if (sortMode === 'ano_asc') {
+        return [...list].sort((a, b) => (parseInt(a.ano, 10) || 9999) - (parseInt(b.ano, 10) || 9999));
+      }
+      return list;
     }
 
     function renderAcervo() {
