@@ -44,8 +44,6 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <!-- Leitor de Código de Barras (ISBN) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <!-- Leitor de texto em imagens (OCR local, gratuito e sem chave de API) -->
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <style>
     body {
@@ -267,10 +265,10 @@
               <div class="w-8 h-8 rounded-lg bg-gold-light text-gold flex items-center justify-center">
                 <i data-lucide="sparkles" class="w-4 h-4"></i>
               </div>
-              <h2 class="font-serif text-base font-bold text-espresso">2. Foto da Capa (Leitura Automática)</h2>
+              <h2 class="font-serif text-base font-bold text-espresso">2. Foto da Capa com IA</h2>
             </div>
             <p class="text-xs text-muted leading-relaxed">
-              Fotografe a capa do livro ou envie uma imagem. O sistema lê o texto da capa (OCR) e busca editora, gênero e ano no Google Books — sem precisar de chave de API.
+              Fotografe a capa do livro ou envie uma imagem. A IA do Gemini identifica a obra e completa editora, gênero e ano.
             </p>
 
             <div class="grid grid-cols-2 gap-2.5">
@@ -293,7 +291,7 @@
                 <img id="cover-preview-img" alt="Prévia da capa do livro" class="max-h-56 object-contain" />
                 <div id="cover-ai-loading" class="hidden absolute inset-0 bg-espresso/60 backdrop-blur-sm flex flex-col items-center justify-center text-white gap-2 p-4 text-center">
                   <span class="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                  <span class="text-xs font-medium">Lendo texto da capa...</span>
+                  <span class="text-xs font-medium">Analisando capa com Gemini...</span>
                 </div>
               </div>
             </div>
@@ -306,7 +304,7 @@
             <h2 class="font-serif text-lg font-bold text-espresso">Dados do Livro</h2>
             <button id="ai-complete-btn" type="button" onclick="completeMissingWithAI()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gold-light hover:bg-gold/20 text-coffee text-xs font-semibold border border-gold/30 transition-colors">
               <i data-lucide="wand-2" class="w-3.5 h-3.5 text-gold"></i>
-              Completar dados faltantes
+              Completar dados faltantes com IA
             </button>
           </div>
 
@@ -1357,6 +1355,7 @@
     async function handleCoverImage(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
+      event.target.value = '';
 
       try {
         const dataUrl = await compressCoverImage(file, 1024, 0.75);
@@ -1372,112 +1371,115 @@
     }
 
     async function analyzeCoverWithGemini(base64Data, mimeType) {
+      if (!config.connected && !config.geminiApiKey) {
+        showToast('Conecte sua planilha ou configure a Chave API do Gemini para analisar capas.', 'info');
+        return;
+      }
+
       const loader = document.getElementById('cover-ai-loading');
-      const loaderText = loader ? loader.querySelector('span:last-child') : null;
-      if (loader) loader.classList.remove('hidden');
-      if (loaderText) loaderText.textContent = 'Lendo texto da capa...';
+      loader.classList.remove('hidden');
 
       try {
-        if (typeof Tesseract === 'undefined') {
-          throw new Error('Biblioteca de leitura de imagem (OCR) não carregou. Recarregue a página.');
-        }
+        const prompt = 'Analise esta foto da capa de um livro e identifique: titulo, autor, genero (em português), editora e ano (apenas 4 dígitos). Se alguma informação como editora, gênero ou ano não estiver visível na capa, complete com seu conhecimento sobre esta obra. Responda APENAS com um objeto JSON válido com as chaves: titulo, autor, genero, editora, ano.';
+        const result = await callGeminiAPI([
+          { text: prompt },
+          { inlineData: { mimeType, data: base64Data } }
+        ]);
 
-        const imageUrl = `data:${mimeType || 'image/jpeg'};base64,${base64Data}`;
-        const { data: { text } } = await Tesseract.recognize(imageUrl, 'por');
-
-        // Limpa ruídos do OCR e mantém palavras relevantes
-        const words = text
-          .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-          .split(/\s+/)
-          .filter(w => w.length >= 3);
-
-        if (words.length === 0) {
-          showToast('Não foi possível ler o texto da capa. Tente uma foto mais nítida ou use o ISBN.', 'info');
-          return;
-        }
-
-        if (loaderText) loaderText.textContent = 'Buscando livro no Google Books...';
-
-        // 1ª tentativa: busca com as principais palavras lidas
-        const queryFull = words.slice(0, 8).join(' ');
-        let found = await searchGoogleBooksByQuery(queryFull);
-
-        // 2ª tentativa: busca apenas com as 4 palavras mais longas (geralmente título/autor)
-        if (!found && words.length > 4) {
-          const topWords = [...words].sort((a, b) => b.length - a.length).slice(0, 4).join(' ');
-          found = await searchGoogleBooksByQuery(topWords);
-        }
-
-        if (found) {
-          fillBookForm(found);
-          showToast('Capa identificada e dados preenchidos!', 'success');
-        } else {
-          // Preenche o título com o texto lido para facilitar o ajuste manual
-          document.getElementById('book-titulo').value = words.slice(0, 6).join(' ');
-          showToast('Texto lido, mas livro não encontrado automaticamente. Ajuste o título e clique em "Completar dados faltantes".', 'info');
+        if (result) {
+          fillBookForm(result);
+          showToast('Capa identificada com sucesso pela IA!', 'success');
         }
       } catch (err) {
         console.error(err);
-        showToast(err.message || 'Erro ao ler a imagem da capa. Tente novamente.', 'error');
+        showToast(err.message || 'Não foi possível analisar a capa.', 'error');
       } finally {
-        if (loader) loader.classList.add('hidden');
-        if (loaderText) loaderText.textContent = 'Lendo texto da capa...';
+        loader.classList.add('hidden');
       }
     }
 
     async function completeMissingWithAI() {
+      if (!config.connected && !config.geminiApiKey) {
+        showToast('Conecte sua planilha ou configure a Chave API do Gemini para completar dados com IA.', 'info');
+        return;
+      }
+
       const titulo = document.getElementById('book-titulo').value.trim();
       const autor = document.getElementById('book-autor').value.trim();
       if (!titulo && !autor) {
-        showToast('Informe pelo menos o Título ou o Autor para completar os dados.', 'error');
+        showToast('Informe pelo menos o Título ou o Autor para a IA completar os dados.', 'error');
         return;
       }
 
       const btn = document.getElementById('ai-complete-btn');
       btn.disabled = true;
-      btn.textContent = 'Buscando...';
+      btn.textContent = 'Consultando IA...';
 
       try {
-        const parts = [];
-        if (titulo) parts.push(`intitle:${titulo}`);
-        if (autor) parts.push(`inauthor:${autor}`);
-
-        let found = await searchGoogleBooksByQuery(parts.join(' '));
-        if (!found) {
-          found = await searchGoogleBooksByQuery(`${titulo} ${autor}`.trim());
-        }
-
-        if (found) {
-          fillBookForm(found, true);
-          showToast('Campos faltantes preenchidos pelo Google Books!', 'success');
-        } else {
-          showToast('Nenhum dado adicional encontrado para este livro.', 'info');
+        const prompt = `Com base no livro "${titulo}" de "${autor}", forneça em português as informações completas da obra. Responda APENAS com um objeto JSON válido contendo as chaves: titulo, autor, genero, editora, ano (apenas 4 dígitos).`;
+        const result = await callGeminiAPI([{ text: prompt }]);
+        if (result) {
+          fillBookForm(result, true);
+          showToast('Campos faltantes preenchidos pela IA!', 'success');
         }
       } catch (err) {
         console.error(err);
-        showToast('Erro ao consultar o Google Books.', 'error');
+        showToast(err.message || 'Erro ao consultar o Gemini.', 'error');
       } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i data-lucide="wand-2" class="w-3.5 h-3.5 text-gold"></i> Completar dados faltantes';
+        btn.innerHTML = '<i data-lucide="wand-2" class="w-3.5 h-3.5 text-gold"></i> Completar dados faltantes com IA';
         lucide.createIcons();
       }
     }
 
-    async function searchGoogleBooksByQuery(query) {
-      const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=1`);
-      if (!res.ok) return null;
-      const data = await res.json();
-      if (!data.items || data.items.length === 0) return null;
+    async function callGeminiAPI(parts) {
+      const activeUrl = getActiveWebAppUrl();
+      const activePin = getActivePin();
 
-      const info = data.items[0].volumeInfo || {};
-      const yearMatch = String(info.publishedDate || '').match(/\d{4}/);
-      return {
-        titulo: info.title || '',
-        autor: Array.isArray(info.authors) ? info.authors.join(', ') : '',
-        genero: Array.isArray(info.categories) ? info.categories[0] : '',
-        editora: info.publisher || '',
-        ano: yearMatch ? yearMatch[0] : ''
-      };
+      // 1. Modo conectado: envia para o Google Apps Script (sem CORS e sem expor a chave)
+      if (config.connected && activeUrl) {
+        const res = await fetch(activeUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            pin: activePin,
+            action: 'gemini',
+            parts: parts
+          })
+        });
+
+        if (!res.ok) throw new Error(`Erro ao contatar o Apps Script (${res.status})`);
+        const data = await res.json();
+
+        if (data.code === 'UNAUTHORIZED') {
+          showUnauthorizedToast();
+          throw new Error('PIN incorreto.');
+        }
+        if (data.status !== 'ok') {
+          throw new Error(data.message || 'Erro ao consultar o Gemini pelo Apps Script.');
+        }
+        return data.result;
+      }
+
+      // 2. Fallback no Modo Demonstração (chamada direta pelo navegador)
+      const apiKey = (config.geminiApiKey || '').trim();
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          generationConfig: { responseMimeType: 'application/json' }
+        })
+      });
+
+      if (!res.ok) throw new Error(`Erro na API do Gemini (${res.status})`);
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const match = text.match(/\{[\s\S]*\}/);
+      const cleanJson = match ? match[0] : text.replace(/```json|```/g, '').trim();
+      return JSON.parse(cleanJson);
     }
 
     function fillBookForm(data, onlyEmpty = false) {
