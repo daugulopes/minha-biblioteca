@@ -1336,8 +1336,8 @@
     }
 
     async function analyzeCoverWithGemini(base64Data, mimeType) {
-      if (!config.geminiApiKey) {
-        showToast('Configure sua Chave API do Gemini em "Conectar Planilha" para usar o reconhecimento de capa.', 'info');
+      if (!config.connected && !config.geminiApiKey) {
+        showToast('Conecte sua planilha ou configure a Chave API do Gemini para analisar capas.', 'info');
         return;
       }
 
@@ -1357,15 +1357,15 @@
         }
       } catch (err) {
         console.error(err);
-        showToast('Não foi possível analisar a capa. Verifique sua chave do Gemini.', 'error');
+        showToast(err.message || 'Não foi possível analisar a capa.', 'error');
       } finally {
         loader.classList.add('hidden');
       }
     }
 
     async function completeMissingWithAI() {
-      if (!config.geminiApiKey) {
-        showToast('Configure sua Chave API do Gemini em "Conectar Planilha" para completar dados com IA.', 'info');
+      if (!config.connected && !config.geminiApiKey) {
+        showToast('Conecte sua planilha ou configure a Chave API do Gemini para completar dados com IA.', 'info');
         return;
       }
 
@@ -1389,7 +1389,7 @@
         }
       } catch (err) {
         console.error(err);
-        showToast('Erro ao consultar o Gemini. Verifique sua chave de API.', 'error');
+        showToast(err.message || 'Erro ao consultar o Gemini.', 'error');
       } finally {
         btn.disabled = false;
         btn.innerHTML = '<i data-lucide="wand-2" class="w-3.5 h-3.5 text-gold"></i> Completar dados faltantes com IA';
@@ -1398,9 +1398,37 @@
     }
 
     async function callGeminiAPI(parts) {
+      const activeUrl = getActiveWebAppUrl();
+      const activePin = getActivePin();
+
+      // 1. Modo conectado: envia para o Google Apps Script (sem CORS e sem expor a chave)
+      if (config.connected && activeUrl) {
+        const res = await fetch(activeUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            pin: activePin,
+            action: 'gemini',
+            parts: parts
+          })
+        });
+
+        if (!res.ok) throw new Error(`Erro ao contatar o Apps Script (${res.status})`);
+        const data = await res.json();
+
+        if (data.code === 'UNAUTHORIZED') {
+          showUnauthorizedToast();
+          throw new Error('PIN incorreto.');
+        }
+        if (data.status !== 'ok') {
+          throw new Error(data.message || 'Erro ao consultar o Gemini pelo Apps Script.');
+        }
+        return data.result;
+      }
+
+      // 2. Fallback no Modo Demonstração (chamada direta pelo navegador)
       const apiKey = (config.geminiApiKey || '').trim();
       const isVertexExpress = apiKey.startsWith('AQ.');
-
       const url = isVertexExpress
         ? `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`
         : `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -1414,12 +1442,7 @@
         })
       });
 
-      if (!res.ok) {
-        const errText = await res.text();
-        console.error('Detalhes do erro da API Gemini:', res.status, errText);
-        throw new Error(`Erro na API do Gemini (${res.status})`);
-      }
-
+      if (!res.ok) throw new Error(`Erro na API do Gemini (${res.status})`);
       const data = await res.json();
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
       const cleanJson = text.replace(/```json|```/g, '').trim();
