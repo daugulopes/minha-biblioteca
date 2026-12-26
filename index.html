@@ -1398,17 +1398,28 @@
     }
 
     async function callGeminiAPI(parts) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(config.geminiApiKey)}`;
+      const apiKey = (config.geminiApiKey || '').trim();
+      const isVertexExpress = apiKey.startsWith('AQ.');
+
+      const url = isVertexExpress
+        ? `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`
+        : `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          contents: [{ parts }],
+          contents: [{ role: 'user', parts }],
           generationConfig: { responseMimeType: 'application/json' }
         })
       });
 
-      if (!res.ok) throw new Error('Erro na API do Gemini');
+      if (!res.ok) {
+        const errText = await res.text();
+        console.error('Detalhes do erro da API Gemini:', res.status, errText);
+        throw new Error(`Erro na API do Gemini (${res.status})`);
+      }
+
       const data = await res.json();
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
       const cleanJson = text.replace(/```json|```/g, '').trim();
