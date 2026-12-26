@@ -1318,21 +1318,55 @@
     // =========================================================================
     // 7. FOTO DA CAPA COM IA & COMPLETAR DADOS (GEMINI 2.5 FLASH)
     // =========================================================================
-    function handleCoverImage(event) {
+    function compressCoverImage(file, maxDimension = 1024, quality = 0.75) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Erro ao ler a imagem.'));
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Formato de imagem inválido.'));
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDimension || height > maxDimension) {
+              if (width > height) {
+                height = Math.round((height * maxDimension) / width);
+                width = maxDimension;
+              } else {
+                width = Math.round((width * maxDimension) / height);
+                height = maxDimension;
+              }
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+
+            const compressedDataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve(compressedDataUrl);
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleCoverImage(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
 
-      const reader = new FileReader();
-      reader.onload = async (e) => {
-        const dataUrl = e.target.result;
+      try {
+        const dataUrl = await compressCoverImage(file, 1024, 0.75);
         document.getElementById('cover-preview-img').src = dataUrl;
         document.getElementById('cover-preview-container').classList.remove('hidden');
 
         const base64Data = dataUrl.split(',')[1];
-        const mimeType = file.type || 'image/jpeg';
-        await analyzeCoverWithGemini(base64Data, mimeType);
-      };
-      reader.readAsDataURL(file);
+        await analyzeCoverWithGemini(base64Data, 'image/jpeg');
+      } catch (err) {
+        console.error(err);
+        showToast('Não foi possível processar a imagem selecionada.', 'error');
+      }
     }
 
     async function analyzeCoverWithGemini(base64Data, mimeType) {
